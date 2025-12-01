@@ -1,0 +1,6 @@
+{
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/memory/.venv/lib/python3.13/site-packages",
+    "${workspaceFolder}/agent/.venv/lib/python3.13/site-packages"
+  ]
+}

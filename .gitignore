@@ -1,0 +1,29 @@
+*.d.ts
+node_modules
+.DS_Store
+
+# Next.js
+.next
+
+# CDK asset staging directory
+.cdk.staging
+cdk.out
+build
+cdk.context.json
+
+# env
+.env
+
+
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+

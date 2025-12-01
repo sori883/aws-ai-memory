@@ -1,0 +1,44 @@
+{
+  "name": "aws-cdk-template",
+  "version": "0.1.0",
+  "private": "true",
+  "bin": {
+    "aws-cdk-template": "bin/aws-cdk-template.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "test": "jest",
+    "cdk": "cdk",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --check \"**/*.ts\" --cache",
+    "format:fix": "prettier --write \"**/*.ts\" --cache",
+    "clean": "rm -rf node_modules",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.38.0",
+    "@ianvs/prettier-plugin-sort-imports": "^4.7.0",
+    "@types/jest": "^29.5.14",
+    "@types/node": "22.7.9",
+    "aws-cdk": "2.1031.1",
+    "eslint": "^9.38.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-awscdk": "^4.0.2",
+    "eslint-plugin-n": "^17.23.1",
+    "jest": "^29.7.0",
+    "prettier": "^3.6.2",
+    "ts-jest": "^29.2.5",
+    "ts-node": "^10.9.2",
+    "tsconfig-paths": "^4.2.0",
+    "typescript": "~5.6.3",
+    "typescript-eslint": "^8.46.2",
+    "zod": "^4.1.12"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.215.0",
+    "constructs": "^10.0.0",
+    "dotenv": "^17.2.3"
+  }
+}

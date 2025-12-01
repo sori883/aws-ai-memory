@@ -1,0 +1,11 @@
+{
+  "name": "short-memory-scan-function",
+  "version": "1.0.0",
+  "description": "Lambda function to scan DynamoDB for inactive chat sessions and trigger short memory processing",
+  "main": "function.js",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.700.0",
+    "@aws-sdk/util-dynamodb": "^3.700.0",
+    "@aws-sdk/client-sqs": "^3.700.0"
+  }
+}

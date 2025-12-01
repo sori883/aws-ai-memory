@@ -1,0 +1,25 @@
+export default {
+  endOfLine: "lf",
+  printWidth: 80,
+  tabWidth: 2,
+  semi: true,
+  singleQuote: false,
+  trailingComma: "es5",
+  bracketSpacing: true,
+  htmlWhitespaceSensitivity: "css",
+  importOrder: [
+    "<TYPES>",
+    "^(aws-cdk-lib/(.*)$)|^(aws-cdk-lib$)",
+    "^(constructs/(.*)$)|^(constructs$)",
+    "<THIRD_PARTY_MODULES>",
+    "",
+    "<TYPES>^[.|..|~]",
+    "^@/",
+    "^[../]",
+    "^[./]",
+  ],
+  importOrderParserPlugins: ["typescript"],
+  plugins: [
+    "@ianvs/prettier-plugin-sort-imports",
+  ],
+};
