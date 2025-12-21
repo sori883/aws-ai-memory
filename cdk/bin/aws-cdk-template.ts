@@ -8,13 +8,13 @@ import { EdgeStack } from "../lib/edge-function-stack";
 const app = new cdk.App();
 
 // Lambda@Edge関数
-const edgeStack = new EdgeStack(app, "EdgeFunction3", {
+const edgeStack = new EdgeStack(app, "EdgeFunction", {
 env: { account: config.env.ACCOUNT_ID, region: config.regionUS },
   crossRegionReferences: true,
 });
 
 
-new MainStack(app, "Main3", {
+new MainStack(app, "Main", {
   env: { account: config.env.ACCOUNT_ID, region: config.region },
   config,
   crossRegionReferences: true,

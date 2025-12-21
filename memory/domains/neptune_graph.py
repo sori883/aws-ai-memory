@@ -172,3 +172,92 @@ class NeptuneGraph:
                   .to(V().has('{target_type}', 'id', '{target_id}'))
                 """
                 self.query(create_edge_query)
+
+    def add_memory_node(
+        self,
+        memory_id: str,
+        conversation_text: str,
+        user_id: str | None = None,
+        session_id: str | None = None,
+        timestamp: str | None = None
+    ) -> None:
+        """
+        会話本文を保存するMemoryノードを作成
+
+        Args:
+            memory_id: メモリID
+            conversation_text: 会話本文
+            user_id: ユーザーID（オプション）
+            session_id: セッションID（オプション）
+            timestamp: タイムスタンプ（オプション）
+        """
+        memory_id_esc = self._escape(memory_id)
+        conversation_text_esc = self._escape(conversation_text)
+
+        # Memoryノードが既に存在するか確認
+        check_query = f"""
+        g.V().has('Memory', 'memory_id', '{memory_id_esc}').hasNext()
+        """
+        exists = self.query(check_query)
+
+        if not exists or not exists[0]:
+            # プロパティを構築
+            properties = [
+                f".property('memory_id', '{memory_id_esc}')",
+                f".property('conversation_text', '{conversation_text_esc}')"
+            ]
+
+            if user_id:
+                user_id_esc = self._escape(user_id)
+                properties.append(f".property('user_id', '{user_id_esc}')")
+
+            if session_id:
+                session_id_esc = self._escape(session_id)
+                properties.append(f".property('session_id', '{session_id_esc}')")
+
+            if timestamp:
+                timestamp_esc = self._escape(timestamp)
+                properties.append(f".property('timestamp', '{timestamp_esc}')")
+
+            # Memoryノード作成
+            create_query = f"""
+            g.addV('Memory')
+              {"".join(properties)}
+            """
+            self.query(create_query)
+
+    def add_entity_to_memory_relationship(
+        self,
+        entity_id: str,
+        entity_type: str,
+        memory_id: str
+    ) -> None:
+        """
+        エンティティからMemoryノードへのリレーションを作成
+
+        Args:
+            entity_id: エンティティID
+            entity_type: エンティティタイプ
+            memory_id: メモリID
+        """
+        entity_id_esc = self._escape(entity_id)
+        entity_type_esc = self._escape(entity_type)
+        memory_id_esc = self._escape(memory_id)
+
+        # リレーションの存在確認
+        check_edge_query = f"""
+        g.V().has('{entity_type_esc}', 'id', '{entity_id_esc}')
+          .out('抽出元')
+          .has('Memory', 'memory_id', '{memory_id_esc}')
+          .hasNext()
+        """
+        edge_exists = self.query(check_edge_query)
+
+        if not edge_exists or not edge_exists[0]:
+            # エンティティ -> Memory のリレーション作成
+            create_edge_query = f"""
+            g.V().has('{entity_type_esc}', 'id', '{entity_id_esc}')
+              .addE('抽出元')
+              .to(V().has('Memory', 'memory_id', '{memory_id_esc}'))
+            """
+            self.query(create_edge_query)

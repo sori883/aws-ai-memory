@@ -44,6 +44,7 @@ def process_message(message: dict[str, Any]) -> None:
             # チャンキング実行
             chunks = chunking(formatted_history)
 
+            print(f"\n[チャンク: {(chunks)}]")
             print(f"\n[チャンク数: {len(chunks)}]")
             print("-" * 60)
 

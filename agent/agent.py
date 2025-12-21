@@ -95,6 +95,7 @@ def stream_graph(user_prompt: str, session_id: str, user_id: str) -> Generator[s
   # 過去の会話履歴を取得（短期記憶）
   # セッションIDが同じだと取得出来る
   short_term_messages = list(memory.messages)
+  print(f"[ShortTermMemory] Retrieved {len(short_term_messages)} messages from DynamoDB")
 
   # 短期記憶をフォーマット
   def format_short_term_memory(messages: list) -> str:
@@ -112,6 +113,7 @@ def stream_graph(user_prompt: str, session_id: str, user_id: str) -> Generator[s
     return "\n".join(formatted)
 
   short_term_memory_text = format_short_term_memory(short_term_messages)
+  print(f"[ShortTermMemory] Formatted memory text:\n{short_term_memory_text}")
 
   # OpenSearchとNeptuneDBから関連する長期記憶を取得（RAG）
   vector_memories_with_scores = []
@@ -155,6 +157,7 @@ def stream_graph(user_prompt: str, session_id: str, user_id: str) -> Generator[s
     vector_memories_with_scores,
     graph_memories_with_scores
   )
+  print(f"[SystemPrompt] Generated system prompt:\n{system_prompt}")
 
   # メッセージリストを構築
   messages = [

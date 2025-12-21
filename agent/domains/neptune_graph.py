@@ -211,6 +211,60 @@ class NeptuneGraph(NetworkxEntityGraph):
 
         return knowledge
 
+    def get_memory_from_entity(
+        self,
+        entity_name: str,
+        entity_type: str,
+        user_id: str
+    ) -> list[dict[str, Any]]:
+        """
+        エンティティから抽出元のMemoryノードを取得
+
+        Args:
+            entity_name: エンティティ名
+            entity_type: エンティティタイプ
+            user_id: ユーザーID
+
+        Returns:
+            Memoryノード情報のリスト [{"conversation_text": str, "memory_id": str, "timestamp": str}, ...]
+        """
+        entity_name_esc = self._escape(entity_name)
+        entity_type_esc = self._escape(entity_type)
+        user_id_esc = self._escape(user_id)
+
+        # エンティティから「抽出元」リレーションを辿ってMemoryノードを取得
+        query = f"""
+        g.V()
+          .has('{entity_type_esc}', 'id', '{entity_name_esc}')
+          .has('user_id', '{user_id_esc}')
+          .out('抽出元')
+          .hasLabel('Memory')
+          .project('conversation_text', 'memory_id', 'timestamp')
+          .by(coalesce(values('conversation_text'), constant('')))
+          .by(coalesce(values('memory_id'), constant('')))
+          .by(coalesce(values('timestamp'), constant('')))
+        """
+
+        try:
+            results = self.query(query)
+            memories = []
+
+            for result in results:
+                if isinstance(result, dict):
+                    memories.append({
+                        'conversation_text': result.get('conversation_text', ''),
+                        'memory_id': result.get('memory_id', ''),
+                        'timestamp': result.get('timestamp', '')
+                    })
+
+            return memories
+
+        except Exception as e:
+            print(f"[NeptuneGraph] Memory取得エラー: {e}")
+            import traceback
+            traceback.print_exc()
+            return []
+
     def clear(self) -> None:
         """全てのノードとエッジを削除（開発/テスト用）"""
         drop_query = "g.V().drop()"

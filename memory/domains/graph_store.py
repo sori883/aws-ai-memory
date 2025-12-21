@@ -83,7 +83,26 @@ class ConversationGraphStore:
         # GraphExtractorでエンティティと関係性を抽出
         print(f"[ConversationGraphStore] エンティティ抽出中...")
         graph_doc = self.graph_extractor.extract_graph(conversation_text)
+        print(f"[ConversationGraphStore] リレーション抽出完了: {graph_doc.nodes}")  
+        print(f"[ConversationGraphStore] リレーション抽出完了: {graph_doc.relationships}")
         print(f"[ConversationGraphStore] エンティティ抽出完了: ノード{len(graph_doc.nodes)}件, リレーション{len(graph_doc.relationships)}件")
+
+        # Memoryノードを作成（会話本文を保存）
+        try:
+            print(f"[ConversationGraphStore] Memoryノード作成中...")
+            conversation_text = graph_doc.source.page_content
+            self.graph.add_memory_node(
+                memory_id=memory_id,
+                conversation_text=conversation_text,
+                user_id=self.user_id,
+                session_id=self.session_id,
+                timestamp=last_updated_at
+            )
+            print(f"[ConversationGraphStore] Memoryノード作成完了")
+        except Exception as e:
+            print(f"[ConversationGraphStore] Memoryノード作成エラー: {type(e).__name__}: {e}")
+            import traceback
+            traceback.print_exc()
 
         # 抽出されたノードとリレーションをNeptuneに保存
         entities = []
@@ -119,6 +138,22 @@ class ConversationGraphStore:
                 print(f"[ConversationGraphStore] リレーション保存完了")
             except Exception as e:
                 print(f"[ConversationGraphStore] リレーション保存エラー: {type(e).__name__}: {e}")
+                import traceback
+                traceback.print_exc()
+
+        # エンティティからMemoryノードへのリレーションを作成
+        if graph_doc.nodes:
+            try:
+                print(f"[ConversationGraphStore] エンティティ->Memoryリレーション作成中: {len(graph_doc.nodes)}件")
+                for node in graph_doc.nodes:
+                    self.graph.add_entity_to_memory_relationship(
+                        entity_id=node.id,
+                        entity_type=node.type,
+                        memory_id=memory_id
+                    )
+                print(f"[ConversationGraphStore] エンティティ->Memoryリレーション作成完了")
+            except Exception as e:
+                print(f"[ConversationGraphStore] エンティティ->Memoryリレーション作成エラー: {type(e).__name__}: {e}")
                 import traceback
                 traceback.print_exc()
 

@@ -58,15 +58,15 @@ class LangChainGraphRetriever:
         k: int = 3
     ) -> list[tuple[str, float]]:
         """
-        ユーザーの質問に関連するエンティティ情報を検索
+        ユーザーの質問に関連する会話の記憶を検索
 
         Args:
             query: ユーザーの質問
             user_id: ユーザーID
-            k: 取得するエンティティ数
+            k: 取得する記憶の数
 
         Returns:
-            (エンティティ情報テキスト, スコア)のタプルリスト
+            (会話本文, スコア)のタプルリスト
         """
         try:
             if not self.graph:
@@ -85,61 +85,61 @@ class LangChainGraphRetriever:
                 print("[LangChainGraphRetriever] グラフデータなし → 空のリストを返します")
                 return []
 
-            # 2. Entityベースで検索
-            entity_info_scores = {}  # {entity_info_text: score}
+            # 2. Entityベースで検索し、Memoryから会話本文を取得
+            memory_scores = {}  # {conversation_text: score}
 
             # 2-1. エンティティベースの検索
             print(f"\n[LangChainGraphRetriever] === エンティティベース検索 ===")
             for entity in graph_data.entities:
                 print(f"[LangChainGraphRetriever] 検索: エンティティ「{entity}」")
-                entity_infos = self._search_entities_by_name(entity, user_id)
-                print(f"  → {len(entity_infos)}件のエンティティ情報を発見")
+                memory_infos = self._search_entities_by_name(entity, user_id)
+                print(f"  → {len(memory_infos)}件の記憶を発見")
 
-                for entity_text, score in entity_infos:
-                    if entity_text in entity_info_scores:
-                        entity_info_scores[entity_text] += score
+                for conversation_text, score in memory_infos:
+                    if conversation_text in memory_scores:
+                        memory_scores[conversation_text] += score
                     else:
-                        entity_info_scores[entity_text] = score
+                        memory_scores[conversation_text] = score
 
             # 2-2. リレーションベースの検索
             print(f"\n[LangChainGraphRetriever] === リレーションベース検索 ===")
             for rel in graph_data.relationships:
                 print(f"[LangChainGraphRetriever] 検索: {rel['source']} --[{rel['type']}]--> {rel['target']}")
-                entity_infos = self._search_entities_by_relationship(
+                memory_infos = self._search_entities_by_relationship(
                     rel["source"],
                     rel["type"],
                     rel["target"],
                     user_id
                 )
-                print(f"  → {len(entity_infos)}件のエンティティ情報を発見")
+                print(f"  → {len(memory_infos)}件の記憶を発見")
 
-                for entity_text, score in entity_infos:
+                for conversation_text, score in memory_infos:
                     # リレーションマッチは高スコア
-                    if entity_text in entity_info_scores:
-                        entity_info_scores[entity_text] += score * 1.2
+                    if conversation_text in memory_scores:
+                        memory_scores[conversation_text] += score * 1.2
                     else:
-                        entity_info_scores[entity_text] = score * 1.2
+                        memory_scores[conversation_text] = score * 1.2
 
             # 3. スコアで正規化してソート
             print(f"\n[LangChainGraphRetriever] === スコアリング結果 ===")
-            if not entity_info_scores:
-                print("[LangChainGraphRetriever] エンティティが見つかりませんでした")
+            if not memory_scores:
+                print("[LangChainGraphRetriever] 記憶が見つかりませんでした")
                 return []
 
-            print(f"[LangChainGraphRetriever] 発見したユニークエンティティ数: {len(entity_info_scores)}件")
+            print(f"[LangChainGraphRetriever] 発見したユニーク記憶数: {len(memory_scores)}件")
 
             # スコアを0～1に正規化
-            max_score = max(entity_info_scores.values()) if entity_info_scores else 1.0
-            normalized_entities = [
+            max_score = max(memory_scores.values()) if memory_scores else 1.0
+            normalized_memories = [
                 (text, min(score / max_score, 1.0))
-                for text, score in entity_info_scores.items()
+                for text, score in memory_scores.items()
             ]
 
             # スコア順にソート
-            normalized_entities.sort(key=lambda x: x[1], reverse=True)
+            normalized_memories.sort(key=lambda x: x[1], reverse=True)
 
             # 上位k件を返す
-            top_k = normalized_entities[:k]
+            top_k = normalized_memories[:k]
             print(f"\n[LangChainGraphRetriever] === 検索完了: 上位{len(top_k)}件を返却 ===")
 
             return top_k
@@ -287,14 +287,14 @@ JSON形式で以下の構造で返してください：
         user_id: str
     ) -> list[tuple[str, float]]:
         """
-        エンティティ名でEntityノードを検索
+        エンティティ名でEntityノードを検索し、関連するMemoryの会話本文を取得
 
         Args:
             entity_name: エンティティ名
             user_id: ユーザーID
 
         Returns:
-            (entity_info_text, score)のリスト
+            (conversation_text, score)のリスト
         """
         entity_name_esc = self.graph._escape(entity_name)
         user_id_esc = self.graph._escape(user_id)
@@ -305,49 +305,44 @@ JSON形式で以下の構造で返してください：
           .has('user_id', '{user_id_esc}')
           .has('name', '{entity_name_esc}')
           .limit(5)
-          .project('name', 'type', 'memory_id', 'timestamp', 'outEdges', 'inEdges')
+          .project('name', 'type', 'timestamp')
           .by('name')
           .by(label)
-          .by(coalesce(values('memory_id'), constant('')))
           .by(coalesce(values('timestamp'), constant('')))
-          .by(outE().label().fold())
-          .by(inE().label().fold())
         """
 
         try:
             results = self.graph.query(query)
-            entity_infos = []
+            memory_infos = []
 
             for result in results:
                 name = result.get('name', '')
                 entity_type = result.get('type', 'Entity')
-                memory_id = result.get('memory_id', '')
                 timestamp = result.get('timestamp', '')
-                out_edges = result.get('outEdges', [])
-                in_edges = result.get('inEdges', [])
 
-                # Entity情報を文字列化
-                info_parts = [f"Entity: {name} (type: {entity_type})"]
+                # エンティティからMemoryノードを取得
+                memories = self.graph.get_memory_from_entity(name, entity_type, user_id)
 
-                if out_edges:
-                    info_parts.append(f"関係: {', '.join(set(out_edges))}")
+                for memory in memories:
+                    conversation_text = memory.get('conversation_text', '')
+                    memory_timestamp = memory.get('timestamp', '') or timestamp
 
-                if timestamp:
-                    info_parts.append(f"timestamp: {timestamp}")
+                    if not conversation_text:
+                        continue
 
-                entity_info = " | ".join(info_parts)
+                    # 基本スコア + タイムスタンプボーナス
+                    base_score = 0.7
+                    time_bonus = self._calculate_time_bonus(memory_timestamp)
+                    score = base_score + time_bonus
 
-                # 基本スコア + タイムスタンプボーナス
-                base_score = 0.7
-                time_bonus = self._calculate_time_bonus(timestamp)
-                score = base_score + time_bonus  # 正規化時に調整されるのでここでは上限なし
+                    memory_infos.append((conversation_text, score))
 
-                entity_infos.append((entity_info, score))
-
-            return entity_infos
+            return memory_infos
 
         except Exception as e:
             print(f"[LangChainGraphRetriever] エンティティ検索エラー: {e}")
+            import traceback
+            traceback.print_exc()
             return []
 
     def _search_entities_by_relationship(
@@ -358,7 +353,7 @@ JSON形式で以下の構造で返してください：
         user_id: str
     ) -> list[tuple[str, float]]:
         """
-        リレーションでEntityノードを検索
+        リレーションでEntityノードを検索し、関連するMemoryの会話本文を取得
 
         Args:
             source: リレーションの始点エンティティ名（<UNKNOWN>可）
@@ -367,7 +362,7 @@ JSON形式で以下の構造で返してください：
             user_id: ユーザーID
 
         Returns:
-            (entity_info_text, score)のリスト
+            (conversation_text, score)のリスト
         """
         user_id_esc = self.graph._escape(user_id)
 
@@ -396,20 +391,26 @@ JSON形式で以下の構造で返してください：
               .inV()
               .has('name', '{target_esc}').as('target')
               .select('source', 'target')
-              .by(coalesce(values('timestamp'), constant('')))
+              .by(project('name', 'type', 'timestamp')
+                   .by('name')
+                   .by(label)
+                   .by(coalesce(values('timestamp'), constant(''))))
               .limit(5)
             """
 
             try:
                 results = self.graph.query(query)
-                entity_infos = []
+                memory_infos = []
 
                 for result in results:
-                    # タイムスタンプを取得（sourceとtargetの新しい方を使用）
-                    source_timestamp = result.get('source', '')
-                    target_timestamp = result.get('target', '')
+                    # sourceとtargetのデータを取得
+                    source_data = result.get('source', {})
+                    target_data = result.get('target', {})
 
-                    # 新しい方のタイムスタンプを使用
+                    # タイムスタンプを取得（sourceとtargetの新しい方を使用）
+                    source_timestamp = source_data.get('timestamp', '') if isinstance(source_data, dict) else ''
+                    target_timestamp = target_data.get('timestamp', '') if isinstance(target_data, dict) else ''
+
                     if source_timestamp and target_timestamp:
                         timestamp = max(source_timestamp, target_timestamp)
                     elif source_timestamp:
@@ -419,20 +420,47 @@ JSON形式で以下の構造で返してください：
                     else:
                         timestamp = ''
 
-                    # パス情報から文字列化
-                    entity_info = f"Relationship: {source} --[{rel_type}]--> {target}"
+                    # sourceとtargetの両方からMemoryを取得
+                    all_memories = []
 
-                    if timestamp:
-                        entity_info += f" | timestamp: {timestamp}"
+                    # sourceからMemory取得
+                    if isinstance(source_data, dict):
+                        source_name = source_data.get('name', '')
+                        source_type = source_data.get('type', 'Entity')
+                        if source_name:
+                            source_memories = self.graph.get_memory_from_entity(source_name, source_type, user_id)
+                            all_memories.extend(source_memories)
 
-                    # 基本スコア + タイムスタンプボーナス
-                    base_score = 1.0  # 完全一致は高スコア
-                    time_bonus = self._calculate_time_bonus(timestamp)
-                    score = base_score + time_bonus  # 正規化時に調整されるのでここでは上限なし
+                    # targetからMemory取得
+                    if isinstance(target_data, dict):
+                        target_name = target_data.get('name', '')
+                        target_type = target_data.get('type', 'Entity')
+                        if target_name:
+                            target_memories = self.graph.get_memory_from_entity(target_name, target_type, user_id)
+                            all_memories.extend(target_memories)
 
-                    entity_infos.append((entity_info, score))
+                    # 重複排除（memory_idで）
+                    seen_memory_ids = set()
+                    for memory in all_memories:
+                        memory_id = memory.get('memory_id', '')
+                        if memory_id in seen_memory_ids:
+                            continue
+                        seen_memory_ids.add(memory_id)
 
-                return entity_infos
+                        conversation_text = memory.get('conversation_text', '')
+                        memory_timestamp = memory.get('timestamp', '') or timestamp
+
+                        if not conversation_text:
+                            continue
+
+                        # 基本スコア + タイムスタンプボーナス
+                        base_score = 1.0  # 完全一致は高スコア
+                        time_bonus = self._calculate_time_bonus(memory_timestamp)
+                        score = base_score + time_bonus
+
+                        memory_infos.append((conversation_text, score))
+
+                return memory_infos
 
             except Exception as e:
                 print(f"[LangChainGraphRetriever] リレーション検索エラー: {e}")
